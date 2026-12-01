@@ -174,6 +174,28 @@ class HomeTests(unittest.TestCase):
         self.assertTrue(ignored('.factory/jobs/x/job.json'))
         self.assertFalse(ignored('.factory/profile.md'))  # the profile is committed with the project
 
+    def test_checkout_root_is_the_worktree_itself(self):
+        worktree = Path(self.temp.name).resolve() / 'wt'
+        git(self.project, 'worktree', 'add', '-q', '-b', 'x', str(worktree))
+        (worktree / 'sub').mkdir()
+        self.assertEqual(home.checkout_root(worktree / 'sub'), worktree)
+        self.assertEqual(home.checkout_root(self.project), self.project)
+
+    def test_init_in_a_worktree_writes_the_worktree_not_main(self):
+        # The profile and .gitignore are tracked: they belong to the branch init runs on.
+        worktree = Path(self.temp.name).resolve() / 'wt'
+        git(self.project, 'worktree', 'add', '-q', '-b', 'x', str(worktree))
+        result = subprocess.run([str(CLI), 'init'], cwd=worktree, capture_output=True, text=True,
+                                env={**os.environ, 'CLAUDE_PROJECT_DIR': ''})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(home.profile_path(worktree).is_file())
+        self.assertIn('/.factory/jobs/', (worktree / '.gitignore').read_text().splitlines())
+        self.assertFalse((self.project / '.factory').exists())
+        self.assertFalse((self.project / '.gitignore').exists())
+        # Job state is still shared: init reports the main checkout's state folder.
+        self.assertEqual(json.loads(result.stdout[:result.stdout.rindex('}') + 1])['state'],
+                         str(self.project / '.factory'))
+
     def test_cli_state_lands_in_the_project(self):
         job = json.loads(self.cli('state', 'new', 'Synthetic task').stdout)
         self.assertTrue((self.project / '.factory' / 'jobs' / job['id'] / 'job.json').is_file())
