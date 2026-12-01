@@ -3,6 +3,9 @@
 
   factory onboard [project] [--write] [--check] [--force]
 
+project defaults to the checkout the command runs in. In a worktree that is the worktree
+itself, so onboarding on a job branch never writes the main checkout's AGENTS.md.
+
 Two things are generated, everything else in the project is left alone:
 
 - The workflow block in AGENTS.md, between the BEGIN and END markers: the factory's
@@ -210,7 +213,7 @@ def main():
     mode.add_argument('--check', action='store_true', help='exit 1 when anything would change')
     parser.add_argument('--force', action='store_true', help='replace a profile a person wrote')
     args = parser.parse_args()
-    project = home.project_root(args.project) if args.project is None else args.project
+    project = home.checkout_root() if args.project is None else args.project
     try:
         plan = run(project, write=args.write, force=args.force)
     except (OnboardError, ValueError) as exc:

@@ -164,6 +164,25 @@ class OnboardTests(unittest.TestCase):
         self.assertEqual(subprocess.run([*command, '--write'], capture_output=True).returncode, 0)
         self.assertEqual(subprocess.run([*command, '--check'], capture_output=True).returncode, 0)
 
+    def test_cli_without_a_project_writes_the_worktree_it_runs_in_not_main(self):
+        # Onboarding happens on a job branch in a worktree. AGENTS.md and the profile belong to
+        # that branch; the main checkout must stay untouched.
+        self.write_agents()
+        git = ['git', '-C', str(self.project), '-c', 'user.name=t', '-c', 'user.email=t@example.com',
+               '-c', 'commit.gpgsign=false']
+        subprocess.run([*git, 'add', 'AGENTS.md'], check=True)
+        subprocess.run([*git, 'commit', '-q', '-m', 'base'], check=True)
+        worktree = self.project / '.worktrees' / 'job'
+        subprocess.run([*git, 'worktree', 'add', '-q', '-b', 'job', str(worktree)], check=True)
+        inside = worktree / 'docs'
+        inside.mkdir()
+        command = [sys.executable, '-P', str(REPO / 'factory' / 'onboard.py'), '--write']
+        subprocess.run(command, cwd=inside, check=True, capture_output=True)
+        self.assertIn(onboard.BEGIN, (worktree / 'AGENTS.md').read_text())
+        self.assertTrue((worktree / '.factory' / 'profile.md').is_file())
+        self.assertEqual(self.agents(), PROJECT_AGENTS)
+        self.assertFalse((self.project / '.factory').exists())
+
 
 if __name__ == '__main__':
     unittest.main()
