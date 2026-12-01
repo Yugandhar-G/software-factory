@@ -7,6 +7,8 @@
 
 (bin/factory wraps python -m factory.harness.) Run inside the project; the
 project root is the main checkout of the current Git repository, or --project.
+init is the exception: it writes tracked files, so it writes the checkout it
+runs in (a worktree's own folder), while its job state stays with the main checkout.
 run/resume need claude-agent-sdk (bin/factory setup) and a logged-in Claude
 Code; status and init need neither. Delivery (PR, merge) stays a separate,
 user-authorized step after the job reaches ready.
@@ -73,11 +75,12 @@ def main():
     sub.add_parser('init', parents=[common])
     args = parser.parse_args()
     try:
+        if args.command == 'init':
+            # The profile and .gitignore are tracked files: write the checkout init runs in.
+            return init(home.checkout_root(args.project))
         root = home.project_root(args.project)
         if args.command == 'status':
             return status(root, args.job)
-        if args.command == 'init':
-            return init(root)
         from .runner import SDKRunner
         try:
             import claude_agent_sdk  # noqa: F401  (fail before creating a job or worktree)
