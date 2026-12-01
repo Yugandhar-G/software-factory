@@ -36,6 +36,16 @@ def project_root(start=None):
     return Path(git(start, 'rev-parse', '--show-toplevel') or start)
 
 
+def checkout_root(start=None):
+    """The top level of the checkout containing start: a worktree's own folder, not the main checkout.
+
+    Tracked files such as AGENTS.md and the profile belong to the branch checked out where a
+    command runs. Job state, which every worktree shares, belongs under project_root instead.
+    """
+    start = Path(start or Path.cwd()).resolve()
+    return Path(git(start, 'rev-parse', '--show-toplevel') or start)
+
+
 def config(project):
     path = Path(project) / '.factory' / 'config.json'
     loaded = json.loads(path.read_text()) if path.is_file() else {}
